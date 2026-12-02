@@ -1,0 +1,11 @@
+# Datos de pruebas (pesan y se regeneran)
+datos/*
+!datos/.gitkeep
+
+# MATLAB
+*.asv
+*.autosave
+*.mex*
+slprj/
+.DS_Store
+Thumbs.db
