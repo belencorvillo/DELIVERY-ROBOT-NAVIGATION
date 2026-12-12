@@ -38,7 +38,7 @@ sim.reloj = tic;
 % Robot a la pose inicial y odometría a esa misma pose
 ok = apoloPlaceMRobot(sim.robot, [o.pose(1), o.pose(2), 0], o.pose(3));
 if ~ok
-    warning('sim_iniciar:place', 'Apolo no ha podido colocar el robot en [%g %g].', o.pose(1:2));
+    warning('sim_iniciar:place', 'Apolo no ha podido colocar el robot en [%g %g].', o.pose(1), o.pose(2));
 end
 apoloResetOdometry(sim.robot, o.pose);
 
