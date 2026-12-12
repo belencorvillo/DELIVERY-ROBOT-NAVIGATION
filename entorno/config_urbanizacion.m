@@ -19,7 +19,7 @@ function cfg = config_urbanizacion()
 %% Matrículas (OBLIGATORIO antes de calibrar)
 % Las varianzas de odometría y sensores que simula Apolo dependen de estos
 % números. Poned los de los TRES miembros (número entero, sin letras).
-cfg.matriculas = [260976 261090 0];   % TODO: rellenar con las matrículas reales
+cfg.matriculas = [260976 261090 260887];   % TODO: rellenar con las matrículas reales
 
 %% Límites del mundo [xmin xmax ymin ymax]
 cfg.limites = [-2.5 19.5 -6.5 5.5];
