@@ -18,8 +18,10 @@ bloque en la tabla del final del README.
 - [ ] Poner **las tres matrículas** en `cfg.matriculas` (`entorno/config_urbanizacion.m`).
 - [ ] `generar_xml`, cerrar la ventana del mundo en Apolo, `File > Load world XML`, **Run**.
       Comprobar que en la vista 3D aparecen las tres `R.Number`.
-- [ ] `datos = teleop('peatones', [], 'sorpresa', false);` y conducir 20 s. Comprobar que la
-      línea roja (odometría) se separa de la negra (real): eso confirma que ya hay ruido.
+- [ ] `datos = teleop('peatones', [], 'sorpresa', false, 'tiempo_real', true);`, clic en la
+      figura y conducir 20 s con las flechas (`espacio` para, `q` termina). Después,
+      `max(abs(datos.odometria - datos.real))`: si no es cero, hay ruido. El error es de
+      centímetros, así que en el dibujo las líneas roja y negra casi coinciden.
 - [ ] Commit y push del XML con las matrículas. **A partir de aquí nadie toca las matrículas**:
       si cambian, cambia el ruido y hay que repetir la calibración.
 
