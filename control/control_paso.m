@@ -13,6 +13,7 @@ function [v, w, est] = control_paso(pose, wps, z, est, cfg)
 %     'ESPERAR'    algo le corta el paso: no avanza (pero sí puede girar)
 %     'BORDEAR'    no se ha apartado: lo rodea por el lado más libre
 %     'RETROCEDER' no cabe por ningún lado: se aparta para dejar pasar
+%     'DESATASCAR' se le manda moverse y no se mueve: deshace el último mando
 %     'LLEGADA'    en el destino, orientándose
 %     'FIN'        ruta terminada
 %   Si el destino es la entrega de una casa, llega mirando a la puerta.
@@ -44,7 +45,29 @@ if est.k == size(wps, 1), r_dest = r; end
 [bloqueado, libre] = detectar_frontal(us, r_dest, p);
 pegado = min(us) < p.d_giro;             % si gira en el sitio, le da con la esquina
 
+% --- Atasco: se le manda moverse y la odometría no cambia (choca con algo
+% que los ultrasonidos no ven bien). Se deshace el último movimiento.
+if any(strcmp(est.estado, {'SEGUIR', 'BORDEAR'})) && ~isempty(est.u_ant) && ...
+        (abs(est.u_ant(1)) > 0.05 || abs(est.u_ant(2)) > 0.1)
+    dq = z.odometria - est.odo_ant;
+    if norm(dq(1:2)) < 0.002 && abs(atan2(sin(dq(3)), cos(dq(3)))) < 0.005
+        est.n_quieto = est.n_quieto + 1;
+    else
+        est.n_quieto = 0;
+    end
+    if est.n_quieto * cfg.sim.dt >= p.t_atasco
+        est.estado  = 'DESATASCAR';
+        est.u_atras = -est.u_ant;
+        est.t_atasco = z.t;
+        est.n_quieto = 0;
+    end
+end
+
 switch est.estado
+    case 'DESATASCAR'
+        if z.t - est.t_atasco >= p.t_desatascar
+            est = esperar(est, z.t);
+        end
     case 'SEGUIR'
         if (bloqueado && v > 0) || (pegado && v == 0)
             est = esperar(est, z.t);
@@ -58,6 +81,11 @@ switch est.estado
             est.estado = 'SEGUIR';
         end
         if isnan(est.t_libre) && z.t - est.t_espera >= p.t_espera     % no se aparta
+            if r_dest < p.r_acepta        % es la puerta: la pose se queda corta
+                est.estado = 'LLEGADA';
+                v = 0;  w = 0;
+                return
+            end
             [lado, cabe] = elegir_lado(us, ea, p);
             if est.otro_lado ~= 0, lado = est.otro_lado; end
             if cabe && ~pegado && r_dest > p.r_puerta
@@ -85,6 +113,18 @@ switch est.estado
 end
 
 switch est.estado
+    case 'SEGUIR'
+        if v > 0                          % centrarse entre lo que haya a los lados,
+            % salvo al frenar para llegar al destino, donde impediría el giro final
+            w = w + p.k_centrar * min(1, v / p.v_centrar) * (min(us(2), p.d_centrar) - min(us(3), p.d_centrar) ...
+                                 + min(us(4), p.d_centrar) - min(us(5), p.d_centrar));
+            w = max(-p.wmax, min(p.wmax, w));
+        end
+        % no girar hacia un lado que tiene algo pegado: lo barrería la esquina
+        if min(us([5 7])) < p.d_lado, w = max(w, 0); end      % derecha
+        if min(us([4 6])) < p.d_lado, w = min(w, 0); end      % izquierda
+    case 'DESATASCAR'
+        v = est.u_atras(1);  w = est.u_atras(2);
     case 'ESPERAR'
         v = 0;
         if pegado, w = 0; end
@@ -93,6 +133,8 @@ switch est.estado
     case 'RETROCEDER'
         v = -p.v_atras;  w = 0;
 end
+est.u_ant   = [v w];
+est.odo_ant = z.odometria;
 end
 
 % ------------------------------------------------------------------------
@@ -122,7 +164,10 @@ est.yaw_fin = NaN;                      % sin orientación de llegada
 est.t_espera = NaN;
 est.t_libre  = NaN;
 est.otro_lado = 0;                      % ~= 0: lado obligado tras un intento fallido
+est.u_ant    = [];                      % último mando, para detectar atascos
+est.odo_ant  = [];
+est.n_quieto = 0;
 for c = cfg.casas
     if norm(c.entrega - wps(end, :)) < 0.1, est.yaw_fin = c.yaw_entrega; end
 end
-end
+end

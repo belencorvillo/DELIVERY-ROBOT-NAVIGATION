@@ -49,4 +49,13 @@ p.r_puerta     = 1.3;    % [m] a menos de esto del destino no bordea, se aparta
 p.d_atras      = 0.6;    % [m] cuánto retrocede
 p.v_atras      = 0.2;    % [m/s]
 p.d_detras     = 0.30;   % [m] ultrasonido trasero: por debajo, deja de retroceder
+
+% --- Control Reactivo: corregir con los sensores los fallos de la pose ---
+p.k_centrar    = 2.0;    % giro hacia el lado más despejado (en el portón, lo centra)
+p.d_centrar    = 0.60;   % [m] solo cuenta lo que esté más cerca que esto
+p.v_centrar    = 0.30;   % [m/s] por debajo, el centrado se va apagando
+p.r_acepta     = 0.20;   % [m] a esto del destino y sin poder avanzar, ha llegado
+p.d_lado       = 0.17;   % [m] lateral: con algo más cerca, no gira hacia ese lado
+p.t_atasco     = 0.5;    % [s] mandando moverse sin que cambie la odometría: atascado
+p.t_desatascar = 1.0;    % [s] deshaciendo el último mando
 end
