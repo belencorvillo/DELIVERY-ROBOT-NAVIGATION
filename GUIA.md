@@ -101,26 +101,22 @@ Fichero: `planificacion/planificar.m`
 
 ## Paso 5. Control
 
-Ficheros: `control/seguir_waypoints.m`, `control/reactivo.m`
+Fichero principal: `control/control_paso.m` (ver `control/README.md`)
 
-- [ ] **Seguimiento de waypoints**: control proporcional de distancia y ángulo al siguiente
-      waypoint (Tema 2). Primero probarlo con `z.real` como pose; después con la del EKF.
-      Límites: |v| ≤ 0.6 m/s, |w| ≤ 1 rad/s.
-- [ ] **Reactivo**: con los ultrasonidos (y el láser si hace falta). Que se active cuando
-      algo está más cerca de un umbral y devuelva el control al seguimiento cuando se libera.
-- [ ] Escenarios de prueba (cada uno con figura):
-    - Contenedor en mitad de la calle: bordearlo y volver a la ruta.
-    - Coche aparcado junto a la acera.
-    - Portón: cruzarlo centrado sin rozar.
-    - Peatón cruzando por delante: pararse o esquivarlo.
-- [ ] Ajustar umbrales y ganancias, y apuntar qué se probó para la memoria.
+- [x] Seguimiento de waypoints, probado con `z.real` como pose.
+- [x] Reactivo con ultrasonidos: parar, bordear, retroceder y desatascarse.
+- [x] Escenarios: contenedor, coche, portón, peatones y reparto completo.
+- [x] Ajuste de umbrales y ganancias.
+- [x] Tolerancia al error de pose: sin fallos hasta 5 cm y 2°.
+- [ ] Repetir el reparto con la pose del EKF y las rutas del planificador.
+
 
 ## Paso 6. Integración: el demostrador
 
 Fichero: `demostrador.m` en la raíz
 
 - [ ] Bucle completo: misión `[casas]` → orden → planificar → en cada paso
-      `sensores_leer` → `ekf_paso` → `seguir_waypoints` + `reactivo` → `sim_paso`.
+      `sensores_leer` → `ekf_paso` → `control_paso` → `sim_paso`.
 - [ ] En cada casa: parar en el punto de entrega, orientarse hacia la puerta, esperar 3 s.
 - [ ] Al final, volver a la paquetería.
 - [ ] Figura en directo: mapa, pose real, pose estimada con su elipse, waypoints y peatones.

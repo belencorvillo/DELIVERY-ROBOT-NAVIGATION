@@ -22,7 +22,7 @@ puerta de las **6 casas** de una urbanización. Para llegar tiene que:
 3. **Seguir el camino** pasando por un **portón estrecho** → controlador de waypoints.
 4. **No chocar** con lo que no está en el mapa: un contenedor, un coche aparcado y
    **cuatro personas que caminan** por las aceras y cruzan la calle → control reactivo con
-   ultrasonidos y láser.
+   ultrasonidos.
 
 La misión del demostrador final: se le da una lista de casas (p. ej. `[4 1 5]`), el robot
 decide el orden, sale por el portón, entrega en cada puerta y vuelve a la paquetería.
@@ -59,7 +59,7 @@ flowchart LR
     MIS --> PLAN
     W -- "odometría, balizas,<br/>láser, ultrasonidos" --> SEN
     SEN -- "odometría + balizas" --> EKF
-    SEN -- "ultrasonidos + láser" --> CTRL
+    SEN -- "ultrasonidos + odometría" --> CTRL
     EKF -- "pose estimada" --> CTRL
     PLAN -- "waypoints" --> CTRL
     CTRL -- "v, w" --> SIM
@@ -94,7 +94,7 @@ waypoints y la parte reactiva corrige sobre la marcha con lo que ven los sensore
 | Calibración | → `calibracion/parametros.mat`: `odom.cd`, `odom.cb` (Q) y `sens.R` | Hecho |
 | Localización | `[x, P] = ekf_paso(x, P, odo_ant, odo_act, balizas, cfg, Q, R)` | Por hacer |
 | Planificación | `wps = planificar(M, origen, destino)` | Por hacer |
-| Control | `[v, w] = seguir_waypoints(pose, wps)`, `[v, w] = reactivo(us, laser, v_ref, w_ref)` | Por hacer |
+| Control | `[v, w, est] = control_paso(pose, wps, z, est, cfg)` | Hecho (falta probarlo con el EKF) |
 | Misión | `demostrador.m`: bucle completo con varias entregas | Por hacer |
 
 Los pasos para completar lo que falta están en [GUIA.md](GUIA.md).
@@ -160,7 +160,8 @@ end
 ├── calibracion/              Q y R: calibración y validación
 ├── localizacion/             (por hacer) EKF
 ├── planificacion/            (por hacer) planificador
-├── control/                  (por hacer) seguimiento de waypoints y control reactivo
+├── control/                                                seguimiento de waypoints y control reactivo
+├── resultados/               datos y figuras de los ensayos (se suben a git)
 ├── datos/                    .mat de las pruebas (no se suben a git)
 └── docs/                     figuras
 ```
