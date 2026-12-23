@@ -1,0 +1,26 @@
+% Memoria del trabajo de Guiado y Navegación de Robots (Grupo 5)
+% Compilar desde esta carpeta, dos veces para que el índice salga bien:
+%     pdflatex -jobname=memoria main.tex
+% Cada sección está en secciones/. Lo que falta está marcado con \falta o \pendiente.
+\documentclass[10pt,a4paper]{article}
+\input{preambulo}
+\begin{document}
+\input{secciones/00_portada}
+
+% La portada cuenta como página 1, para que la numeración coincida con la del PDF
+\setcounter{page}{2}
+\tableofcontents
+\clearpage
+
+\input{secciones/01_aplicacion}
+\input{secciones/02_arquitectura}
+\input{secciones/03_odometria}
+\input{secciones/04_sensores}
+\input{secciones/05_localizacion}
+\input{secciones/06_control}
+\input{secciones/07_planificacion}
+\input{secciones/08_demostrador}
+\input{secciones/09_reparto_tareas}
+\input{secciones/10_conclusiones}
+\input{secciones/99_referencias}
+\end{document}

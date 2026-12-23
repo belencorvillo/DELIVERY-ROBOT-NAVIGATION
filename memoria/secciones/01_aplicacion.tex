@@ -1,0 +1,22 @@
+\section{Aplicación y entorno}\label{sec:aplicacion}
+
+El robot reparte paquetes dentro de una urbanización privada: los recoge en la paquetería, los lleva a la puerta de cada casa y vuelve a por el siguiente. Es un problema de \emph{última milla} en un recinto pequeño y conocido, pero compartido con vecinos y con objetos que no están en el plano, así que exige las tres capacidades del trabajo: saber dónde está el robot, planificar una ruta y reaccionar a lo que no estaba previsto.
+
+El entorno (figura~\ref{fig:mapa}) mide $22\times\SI{12}{\metre}$ y se ha construido en Apolo. Cada elemento está puesto para probar algo concreto:
+\begin{itemize}
+\item \textbf{Portón de la paquetería.} Hueco de \SI{0.80}{\metre} para un robot de \SI{0.50}{\metre} de ancho: quedan \SI{15}{\centi\metre} a cada lado. Se cruza dos veces por entrega y es el paso estrecho del control.
+\item \textbf{Contenedor y coche.} Están en Apolo, pero no en el mapa del planificador. Son los obstáculos imprevistos que hay que rodear.
+\item \textbf{Cuatro peatones.} Andan por las aceras y cruzan la calzada a \SIrange{0.5}{0.8}{\metre\per\second}. Se detienen si el robot queda a menos de \SI{0.75}{\metre}, como haría una persona; esto obliga a resolver también los casos en los que ambos se ceden el paso.
+\item \textbf{Ocho balizas.} Alternan de acera para que el láser vea siempre alguna a cada lado, con dos en la paquetería y una al fondo de la calle.
+\item \textbf{Seis casas.} El punto de entrega está a \SI{0.50}{\metre} de la puerta y el robot debe acabar mirando hacia ella.
+\end{itemize}
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=.86\linewidth]{figuras/mapa.pdf}\\[4pt]
+\includegraphics[width=.8\linewidth]{fotos/general.png}
+\caption{Entorno de trabajo. Arriba, planta generada a partir de la configuración; en naranja, los dos obstáculos que el planificador desconoce. Abajo, el mismo mundo en Apolo, con los haces que unen el láser con las balizas visibles.}
+\label{fig:mapa}
+\end{figure}
+
+La plataforma es un Pioneer~3-AT con cinemática diferencial, gobernado con las consignas $(v,\omega)$ cada $\Delta t=\SI{0.1}{\second}$ y limitado a \SI{0.6}{\metre\per\second} y \SI{1}{\radian\per\second}. Es capaz de girar en el sitio, lo que hace falta para orientarse ante una puerta y para salir de un hueco estrecho. A cambio, sus esquinas barren un radio de \SI{0.36}{\metre} al girar, mayor que los \SI{0.25}{\metre} que ocupa de lado cuando avanza; el control tiene que respetar esa diferencia (apartado~\ref{sec:control}).

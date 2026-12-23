@@ -1,0 +1,50 @@
+\section{Sensores}\label{sec:sensores}
+
+\subsection{Elección y uso}
+
+Cada sensor cubre una necesidad distinta, y ninguno se usa para algo que otro resuelva mejor:
+\begin{center}\small
+\begin{tabular}{@{}p{.17\linewidth}p{.27\linewidth}p{.48\linewidth}@{}}\toprule
+Sensor & Montaje & Uso y motivo\\\midrule
+Odometría & Ruedas del Pioneer & Predicción de la pose. Siempre disponible, pero su error crece sin límite.\\
+Láser LMS100, modo balizas & \SI{0.10}{\metre} por delante del centro, a \SI{0.40}{\metre} de altura & Corrección de la pose. Da distancia, ángulo e identificador de cada baliza, así que no hay que asociar medidas. Alcance observado de \SI{20}{\metre}, toda la calle.\\
+Ocho ultrasonidos & A \SI{0.22}{\metre} del centro, en \ang{0}, \ang{\pm29}, \ang{\pm57}, \ang{\pm90} y \ang{180} & Control reactivo. Detectan lo más próximo dentro de un cono y cubren los lados y la espalda, que el láser frontal no ve.\\
+Láser LMS100, nube de puntos & El mismo & Calibrado como alternativa. El control final no lo necesita.\\\bottomrule
+\end{tabular}
+\end{center}
+
+Los ultrasonidos se concentran delante porque el robot avanza casi siempre hacia el frente. Los laterales sirven para seguir el contorno de un obstáculo, los de \ang{57} anticipan sus esquinas y el trasero protege la marcha atrás.
+
+\subsection{Calibración}\label{sec:R}
+
+El robot se deja quieto y se toman \num{200} lecturas en cada distancia: cinco distancias de \SIrange{2}{10}{\metre} frente a la baliza~8 y seis de \SIrange{0.6}{3}{\metre} frente a la fachada de la casa~0. El valor verdadero se calcula desde la posición del \emph{sensor}, no desde el centro del robot, y en las balizas incluye la diferencia de altura entre el láser (\SI{0.4}{\metre}) y la baliza (\SI{0.2}{\metre}), porque Apolo mide la distancia en el espacio. Sin esa corrección aparece un sesgo falso, mayor cuanto más cerca está la baliza: a \SI{2}{\metre} es de \SI{1}{\centi\metre}, casi una desviación típica.
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\linewidth]{figuras/sensores.pdf}
+\caption{Error medio y desviación típica de cada sensor según la distancia, en la campaña de repetición (\num{200} lecturas por punto).}
+\label{fig:sensores}
+\end{figure}
+
+\textbf{Balizas.} El error medio no pasa de \SI{2}{\milli\metre} ni de \ang{0.2}, y la dispersión no cambia con la distancia (figura~\ref{fig:sensores}a y b), por lo que una sola matriz vale para todas las medidas:
+\begin{equation}
+\sigma_r=\SI{13.2}{\milli\metre},\quad \sigma_\alpha=\SI{0.0193}{\radian}\;(\ang{1.1}),\qquad
+R=\begin{bmatrix}\sigma_r^2&0\\0&\sigma_\alpha^2\end{bmatrix}=\begin{bmatrix}\num{1.74e-4}&0\\0&\num{3.74e-4}\end{bmatrix}.
+\label{eq:R}
+\end{equation}
+Repitiendo la campaña se obtiene \SI{12.8}{\milli\metre} y \SI{0.0193}{\radian}. Las dos medidas no valen lo mismo: a \SI{10}{\metre}, \ang{1.1} equivalen a \SI{19}{\centi\metre} de lado, más de catorce veces el error en distancia. Eso justifica incorporar la distancia al modelo de observación, que en el ejemplo de la asignatura solo usa el ángulo.
+
+\textbf{Validación en marcha.} $R$ se ha medido con el robot parado. Para comprobar que sirve en movimiento se condujo a mano por el recinto durante seis minutos y \SI{68}{\metre}, con \num{16339} lecturas de balizas. Las desviaciones son \SI{13.1}{\milli\metre} y \SI{0.0196}{\radian}, prácticamente las mismas, y dentro de $\pm2\sigma$ caen el \SI{95.7}{\percent} y el \SI{95.3}{\percent} de los errores (figura~\ref{fig:validacion}a y b). De esa misma grabación se obtiene la cobertura: en la calle se ven \num{3.3} balizas de media y al menos dos el \SI{98}{\percent} del tiempo, y en la paquetería \num{5.8}. Solo se pierden todas en dos sitios ajenos a las rutas: entre las casas 1 y 2, y más allá de $x=\SI{18.7}{\metre}$, con la última baliza ya encima.
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\linewidth]{figuras/sensores_validacion.pdf}
+\caption{(a, b)~Errores de las balizas con el robot en marcha frente a la gaussiana de la calibración. (c)~Lecturas de ultrasonido que reproduce un modelo geométrico según la semiapertura que se le suponga al cono.}
+\label{fig:validacion}
+\end{figure}
+
+\textbf{Nube láser.} Cada haz tiene \SI{3.1}{\milli\metre} de desviación típica, sin sesgo apreciable.
+
+\textbf{Ultrasonidos.} Las \num{200} lecturas de cada distancia son idénticas: Apolo no les añade ruido, como nos confirmó la profesora. Solo queda un error fijo del \SI{0.09}{\percent} de la distancia, \SI{2.6}{\milli\metre} en el peor caso, que se ignora. Un robot real sí tendría ruido y reflexiones falsas, de modo que esta parte de los resultados es optimista.
+
+Al no haber ruido, la incertidumbre de un ultrasonido es angular: no dice en qué dirección del cono está lo que ha visto. Para conocer ese cono se simularon las lecturas en \num{190} posiciones de los recorridos con distintas aperturas y se compararon con las de Apolo (figura~\ref{fig:validacion}c). El mejor ajuste es una semiapertura de \SI{0.30}{\radian} (\ang{17}), con el \SI{95}{\percent} de las lecturas a menos de \SI{2}{\centi\metre}. El dato es necesario en el control: los conos frontales se solapan, y en el centro del portón los de \ang{\pm57} leen \SI{0.22}{\metre} aunque el robot esté perfectamente alineado.

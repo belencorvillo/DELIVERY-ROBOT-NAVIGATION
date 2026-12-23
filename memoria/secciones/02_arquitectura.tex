@@ -1,0 +1,26 @@
+\section{Arquitectura}\label{sec:arquitectura}
+
+Se ha elegido una arquitectura \textbf{híbrida} (figura~\ref{fig:arquitectura}). La parte jerárquica usa la información que no cambia, el mapa de la urbanización, para obtener los puntos de paso; la parte reactiva usa la que caduca enseguida, los ultrasonidos, para tratar peatones y obstáculos. Una arquitectura solo jerárquica obligaría a replanificar cada vez que cruza alguien, y una solo reactiva no sabría llegar a una casa concreta.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[font=\small,>=Latex,b/.style={draw,rounded corners=2pt,minimum height=8mm,minimum width=26mm,align=center,fill=#1},b/.default=white]
+\node[b=blue!8] (mapa) {Mapa estático};
+\node[b=blue!8,right=11mm of mapa] (plan) {Planificador};
+\node[b=blue!8,right=20mm of plan] (seg) {Seguidor de\\puntos de paso};
+\node[b=orange!15,right=17mm of seg] (rea) {Control\\reactivo};
+\node[b=gray!12,below=9mm of rea] (apo) {Robot (Apolo)};
+\node[b=blue!8,below=9mm of plan] (ekf) {Localización\\(EKF)};
+\draw[->] (mapa)--(plan);
+\draw[->] (plan)--node[above,font=\scriptsize]{puntos de paso}(seg);
+\draw[->] (seg)--node[above,font=\scriptsize]{$(v,\omega)$}(rea);
+\draw[->] ([xshift=-6mm]rea.south)--node[left,font=\scriptsize]{$(v,\omega)$}([xshift=-6mm]apo.north);
+\draw[->] ([xshift=6mm]apo.north)--node[right,font=\scriptsize]{ultrasonidos}([xshift=6mm]rea.south);
+\draw[->] (apo.west)--node[below,font=\scriptsize,pos=.45]{odometría, balizas (láser)}(ekf.east);
+\draw[->] ([xshift=9mm]ekf.north) |- ($(seg.south)+(0,-5mm)$) -- node[right,font=\scriptsize]{pose} (seg.south);
+\end{tikzpicture}
+\caption{Flujo de información entre los módulos. En azul, la parte deliberativa; en naranja, la reactiva.}
+\label{fig:arquitectura}
+\end{figure}
+
+Dos decisiones de programación condicionan los ensayos. La primera es que toda la geometría sale de un único fichero, \cod{config\_urbanizacion.m}, del que se generan el XML de Apolo, el mapa del planificador y las figuras, de modo que no pueden contradecirse. La segunda es que la pose real que ofrece el simulador se reserva para \textbf{calibrar y evaluar}, y se guarda en un campo aparte (\cod{z.real}). Cada ensayo almacena automáticamente sus señales, sus métricas y los parámetros con los que se hizo, y de esos archivos proceden todas las cifras de esta memoria.

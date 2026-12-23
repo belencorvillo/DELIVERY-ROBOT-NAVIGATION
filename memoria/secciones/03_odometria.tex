@@ -1,0 +1,57 @@
+\section{Calibración de la locomoción}\label{sec:odometria}
+
+El filtro de localización necesita saber cuánto se equivoca la odometría en cada paso. Las entradas del modelo de movimiento son el avance $d_k$ y el giro $\beta_k$ entre dos muestras, así que se busca la matriz $Q_k$ con la varianza de ambos.
+
+\subsection{Ensayo y modelo}\label{sec:Q}
+
+Se han medido seis velocidades lineales, de \num{0.1} a \SI{0.6}{\metre\per\second}, y cinco angulares, de \num{0.1} a \SI{1}{\radian\per\second}, que cubren todo el rango del robot, con \num{1000} pasos en cada una. El robot va recto o gira en el sitio, en la calle vacía, para no mezclar los dos errores. En cada paso se resta el incremento real, que da el simulador, del que da la odometría:
+\begin{equation}
+e_{d,k}=d_k^{\mathrm{odo}}-d_k^{\mathrm{real}},\qquad e_{\beta,k}=\beta_k^{\mathrm{odo}}-\beta_k^{\mathrm{real}} .
+\end{equation}
+
+La desviación típica del error resulta ser una fracción fija del movimiento, entre el \num{4.7} y el \SI{5.1}{\percent} del avance y entre el \num{1.4} y el \SI{1.6}{\percent} del giro a cualquier velocidad. La varianza crece, por tanto, con el cuadrado del paso (figura~\ref{fig:odometria}a y b); el exponente ajustado en escala logarítmica es \num{1.98} en avance y \num{2.01} en giro. Basta un coeficiente para cada movimiento, que se obtiene con los pasos de todas las velocidades juntos:
+\begin{equation}
+Q_k=\begin{bmatrix}(c_d\,d_k)^2 & 0\\ 0 & (c_\beta\,\beta_k)^2\end{bmatrix},\qquad
+c_d=\operatorname{std}\!\left(\frac{e_{d,k}}{d_k}\right)=\num{0.0493},\quad
+c_\beta=\operatorname{std}\!\left(\frac{e_{\beta,k}}{\beta_k}\right)=\num{0.0152}.
+\label{eq:Q}
+\end{equation}
+
+$c_d$ y $c_\beta$ no tienen unidades y son coeficientes de desviación típica; los de varianza son sus cuadrados, \num{2.43e-3} y \num{2.31e-4}. A \SI{0.6}{\metre\per\second} cada paso de \SI{6}{\centi\metre} añade \SI{3.0}{\milli\metre} de desviación. Como los errores de pasos distintos son independientes, al recorrer \SI{2}{\metre} a esa velocidad se acumulan \SI{1.7}{\centi\metre}, y \ang{0.49} en una vuelta completa a \SI{0.5}{\radian\per\second}. El modelo tiene una condición: al depender del cuadrado del paso, los coeficientes valen para el periodo con el que se midieron, los \SI{0.1}{\second} de todo el sistema.
+
+\textbf{Por qué no un modelo lineal.} La primera calibración usó el modelo habitual, $Q_k=\operatorname{diag}(k_d|d_k|,\,k_\beta|\beta_k|)$, con \num{30} rectas de \SI{2}{\metre} a \SI{0.3}{\metre\per\second} y \num{30} giros de \ang{360} a \SI{0.5}{\radian\per\second}. Dio $k_d=\SI{7.53e-5}{\metre}$ y $k_\beta=\SI{1.14e-5}{\radian}$, y al repetirla, \num{7.18e-5} y \num{1.17e-5}. A esas velocidades los dos modelos coinciden: aquellos valores equivalen a $c_d=\num{0.050}$ y $c_\beta=\num{0.0151}$. Pero el robot circula casi siempre a \SI{0.6}{\metre\per\second}, donde el lineal predice la mitad de la varianza medida. Un filtro con esa $Q$ se fiaría demasiado de la odometría justo cuando más se equivoca.
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\linewidth]{figuras/odometria.pdf}
+\caption{Odometría. (a, b)~Varianza del error por paso en la calibración y los dos modelos. (c, d)~Varianza real entre la predicha en tres repartos que no se usaron en el ajuste, según la velocidad; lo ideal es \num{1}.}
+\label{fig:odometria}
+\end{figure}
+
+\subsection{Validación}\label{sec:valQ}
+
+\begin{itemize}
+\item \textbf{No hay sesgo que corregir.} El error medio es del \SI{-0.045}{\percent} en avance y del \SI{-0.020}{\percent} en giro, dentro del margen que cabe esperar por azar, \SI{0.13}{\percent} y \SI{0.04}{\percent} ($\pm2\sigma$ de la media).
+\item \textbf{El ruido es blanco y gaussiano}, como supone el filtro de Kalman. La correlación entre pasos consecutivos no pasa de \num{0.05} en ninguna velocidad y la curtosis queda entre \num{2.7} y \num{3.1}; la de una normal es \num{3}.
+\item \textbf{El modelo sirve en los recorridos reales.} Se han registrado tres repartos completos con el control del apartado~\ref{sec:control}, obstáculos y peatones: \num{428} metros y \num{12180} pasos que mezclan avance, giro y cambios de velocidad, y que no intervienen en el ajuste. La tabla~\ref{tab:valQ} compara los dos modelos.
+\end{itemize}
+
+\begin{table}[htb]
+\centering\small
+\caption{Validación de $Q$ en tres repartos. El error acumulado se obtiene integrando $d_k$ y $\beta_k$ durante \SI{10}{\second} y normalizándolo con la covarianza que propaga el filtro sin balizas (\num{118} ventanas).}
+\label{tab:valQ}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+ & \multicolumn{2}{c}{Avance} & \multicolumn{2}{c}{Giro} & \\\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+ & lineal & cuadrático & lineal & cuadrático & Ideal\\\midrule
+Varianza real entre predicha, media de los pasos & 1,44 & 0,99 & 0,66 & 1,04 & 1\\
+Pasos dentro de $\pm2\sigma$ (\%) & 90,1 & 95,6 & 96,4 & 95,3 & 95,4\\
+Varianza total predicha entre real & 0,60 & 1,01 & 0,68 & 0,97 & 1\\\midrule
+ & \multicolumn{2}{c}{lineal} & \multicolumn{2}{c}{cuadrático} & \\\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Error acumulado normalizado & \multicolumn{2}{c}{1,19} & \multicolumn{2}{c}{0,93} & $1\pm0{,}15$\\
+Ventanas dentro del \SI{95}{\percent} de confianza (\%) & \multicolumn{2}{c}{91,5} & \multicolumn{2}{c}{94,1} & 95\\\bottomrule
+\end{tabular}
+\end{table}
+
+El modelo cuadrático acierta a todas las velocidades, con cocientes de \num{0.90} a \num{1.04}, mientras que los del lineal van de \num{0.1} a \num{2.0} (figura~\ref{fig:odometria}c y d). También predice bien el error acumulado, que es lo que usará el filtro entre dos correcciones.
+
+\textbf{Qué se toma de la odometría.} Al preparar esta validación se vio que Apolo desplaza la $x$ e $y$ de su odometría en la dirección \emph{real} del robot: solo llevan ruido la longitud del paso y el ángulo. Usar directamente esas coordenadas daría al filtro una información que un robot no tendría. Por eso de cada lectura se toman únicamente $d_k$ y $\beta_k$, y la posición se integra con la orientación estimada; Apolo gira primero y avanza después, así que el avance se aplica en la dirección $\theta_{k-1}+\beta_k$.

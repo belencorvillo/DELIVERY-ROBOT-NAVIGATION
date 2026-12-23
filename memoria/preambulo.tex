@@ -1,0 +1,26 @@
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla,es-nodecimaldot,es-noshorthands]{babel}
+\usepackage[a4paper,margin=2.2cm,top=2cm,bottom=2cm]{geometry}
+\usepackage{lmodern,microtype,amsmath,amssymb,graphicx,booktabs,array,multirow}
+\usepackage{siunitx,caption,subcaption,xcolor,enumitem,titlesec,float,tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,babel}
+\usepackage[hidelinks]{hyperref}
+
+\sisetup{output-decimal-marker={,},group-minimum-digits=5,range-phrase={ a },range-units=single}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlist{nosep,leftmargin=1.4em}
+\titlespacing*{\section}{0pt}{1.6ex plus .4ex}{0.8ex}
+\titlespacing*{\subsection}{0pt}{1.2ex plus .3ex}{0.5ex}
+\setlength{\parskip}{0.35em}\setlength{\parindent}{0pt}
+\setlength{\textfloatsep}{9pt plus 2pt}\setlength{\intextsep}{8pt plus 2pt}
+\renewcommand{\topfraction}{.9}\renewcommand{\textfraction}{.08}\renewcommand{\floatpagefraction}{.8}
+\emergencystretch=1.5em
+% Índice: sitio para los números de dos cifras
+\usepackage{etoolbox}
+\makeatletter\patchcmd{\l@section}{1.5em}{1.9em}{}{\PackageError{memoria}{indice}{}}\renewcommand*{\l@subsection}{\@dottedtocline{2}{1.9em}{2.3em}}\makeatother
+
+\newcommand{\cod}[1]{\texttt{\small #1}}
+% --- Huecos por rellenar: buscad \falta en los .tex. Al terminar no debe quedar ninguno.
+\newcommand{\falta}[1]{\colorbox{yellow!60}{#1}}
+\newcommand{\pendiente}[1]{\par\smallskip\noindent\colorbox{yellow!30}{\parbox{\dimexpr\linewidth-2\fboxsep}{\small\textbf{Pendiente.} #1}}\par\smallskip}

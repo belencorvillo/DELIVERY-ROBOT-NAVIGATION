@@ -1,0 +1,182 @@
+\section{Control}\label{sec:control}
+
+El control recibe la pose, los puntos de paso y los ocho ultrasonidos, y devuelve $(v,\omega)$. Tiene dos capas: un seguidor que lleva al robot de un punto al siguiente y un control reactivo que puede anularlo cuando algo se interpone. En los ensayos de este apartado la pose es la real del simulador, para medir el control sin mezclar sus fallos con los de la localización; el efecto de una pose con error se estudia aparte, en el apartado~\ref{sec:errorpose}.
+
+\subsection{Seguimiento de puntos de paso}\label{sec:seguidor}
+
+Sea $\rho$ la distancia al punto de paso activo y $\alpha$ el ángulo que forma con el eje del robot. El control es combinado, corrige el rumbo mientras avanza:
+\begin{equation}
+\omega=k_\omega\,\alpha,\qquad v=v_{\mathrm{ref}}\,\max\!\left(0,\,1-\frac{|\alpha|}{\alpha_{\max}}\right),\qquad
+v_{\mathrm{ref}}=\begin{cases}v_{\max} & \text{punto intermedio}\\ \min(v_{\max},\,k_v\,\rho) & \text{destino}\end{cases}
+\label{eq:seguidor}
+\end{equation}
+Si $|\alpha|\ge\alpha_{\max}$ el robot gira en el sitio. Solo frena en el destino, donde además se orienta hacia la puerta. Un punto intermedio se da por alcanzado a menos de $r_{\mathrm{paso}}$, o cuando el robot cruza la perpendicular al tramo que pasa por él. Lo segundo hace falta porque el planificador no conoce los obstáculos imprevistos y puede dejar un punto de paso justo debajo de uno.
+
+\textbf{Ajuste.} Se ha usado un recorrido en zigzag con cuatro esquinas de \ang{90}, variando un parámetro cada vez (tabla~\ref{tab:seguidor} y figura~\ref{fig:zigzag}).
+
+\begin{table}[htb]
+\centering\small
+\caption{Ajuste del seguidor en el zigzag de \SI{15}{\metre}. $\bar e$ y $e_{\max}$ son la separación lateral media y máxima respecto a la ruta. En negrita, el valor elegido.}
+\label{tab:seguidor}
+\begin{tabular}{@{}l*{5}{r}@{\hspace{1.6em}}*{4}{r}@{\hspace{1.6em}}*{4}{r}@{}}\toprule
+& \multicolumn{5}{c}{$k_\omega$ (\si{\per\second})} & \multicolumn{4}{c}{$\alpha_{\max}$ (rad)} & \multicolumn{4}{c}{$r_{\mathrm{paso}}$ (m)}\\
+\cmidrule(r{1.4em}){2-6}\cmidrule(r{1.4em}){7-10}\cmidrule{11-14}
+& 0,5 & 1 & \textbf{2} & 4 & 8 & 0,05 & 0,4 & \textbf{0,8} & 1,2 & 0,05 & \textbf{0,15} & 0,3 & 0,5\\\midrule
+Tiempo (s) & 43,1 & 34,1 & \textbf{31,6} & 31,2 & 30,9 & 36,4 & 32,8 & \textbf{31,6} & 31,0 & 32,6 & \textbf{31,6} & 30,5 & 29,0\\
+$\bar e$ (cm) & 10,2 & 3,5 & \textbf{0,9} & 1,7 & 3,1 & 3,8 & 2,5 & \textbf{0,9} & 1,9 & 2,6 & \textbf{0,9} & 5,8 & 12,4\\
+$e_{\max}$ (cm) & 23,4 & 8,4 & \textbf{8,9} & 7,9 & 9,9 & 13,5 & 9,7 & \textbf{8,9} & 6,2 & 7,0 & \textbf{8,9} & 19,5 & 35,6\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\linewidth]{figuras/zigzag.pdf}
+\caption{Tramo central del zigzag con tres valores de cada parámetro. La línea de puntos es la ruta pedida.}
+\label{fig:zigzag}
+\end{figure}
+
+El valor elegido es en los tres casos el de menor error medio. Con $k_\omega$ pequeña el robot sale abierto de las curvas; por encima de \num{2} gana menos de un segundo y se separa más. $\alpha_{\max}=\SI{0.05}{\radian}$ equivale en la práctica a la estrategia de girar primero y avanzar después: es un \SI{15}{\percent} más lenta que el control combinado y cuatro veces menos precisa. Un $r_{\mathrm{paso}}$ grande recorta las esquinas, ahorra \SI{2.6}{\second} y se desvía \SI{36}{\centi\metre}, inadmisible junto al portón.
+
+\textbf{Resultado.} Con el mundo vacío, los diez recorridos de prueba terminan sin choques:
+\begin{center}\small
+\begin{tabular}{@{}lrrrrrrr@{}}\toprule
+& Recta & Zigzag & Salir por & Entrar por & Casas & Casas & Casas\\
+& \SI{8}{\metre} & \SI{15}{\metre} & el portón & el portón & 0 y 3 & 1 y 4 & 2 y 5\\\midrule
+Tiempo (s) & 15,4 & 31,6 & 8,9 & 10,7 & 15,2 & 21,9 & 28,5\\
+Error lateral medio (cm) & 0,0 & 0,9 & 0,5 & 3,5 & 0,7 & 0,5 & 0,5\\
+Holgura mínima (cm) & 86,3 & 85,0 & 13,1 & 13,5 & 13,1 & 13,1 & 13,1\\\bottomrule
+\end{tabular}
+\end{center}
+Son los resultados del control definitivo, con todas las capas activas. El robot se detiene a menos de \SI{5}{\centi\metre} del destino, la tolerancia fijada, y con menos de \ang{0.7} de error de orientación. La holgura mínima se da siempre en el portón. El máximo posible son \SI{15}{\centi\metre}, que es lo que se obtenía antes de añadir el centrado con ultrasonidos (apartado~\ref{sec:reactivo}): el centrado cuesta \SI{1.9}{\centi\metre} con la pose exacta, a cambio de tolerar errores de pose mucho mayores (apartado~\ref{sec:errorpose}).
+
+\pendiente{\emph{Rutas del planificador.} Los ensayos anteriores usan puntos de paso elegidos a mano. Falta repetirlos con las rutas del apartado~\ref{sec:planificacion}: error lateral medio y máximo, holgura en el portón y comprobar que $r_{\mathrm{paso}}=\SI{0.15}{\metre}$ no recorta las esquinas de una ruta pegada a los obstáculos. Incluir algún trayecto directo entre casas, sin volver a la paquetería, si la misión los usa.}
+
+\subsection{Control reactivo}\label{sec:reactivo}
+
+\textbf{Detección.} El paso está bloqueado si el ultrasonido frontal lee menos de \SI{0.60}{\metre} o uno de los de \ang{\pm29} menos de \SI{0.30}{\metre}, y no se considera libre hasta superar \num{0.90} y \SI{0.33}{\metre} durante \SI{0.5}{\second}. Los dos umbrales evitan que la decisión parpadee. El de los diagonales es bajo a propósito: en el portón esos sensores leen unos \SI{0.4}{\metre}, y con un valor mayor el robot tomaría las jambas por obstáculos. Cerca de la entrega solo cuenta lo que haya antes del punto de destino, porque si no la propia puerta detendría al robot.
+
+\textbf{Decisión.} Una máquina de estados (figura~\ref{fig:estados}) decide qué hacer. La idea que la ordena es que un peatón se aparta solo y un contenedor no: primero se espera \SI{3}{\second} y, si nada cambia, se rodea.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[font=\small,>=Latex,e/.style={draw,rounded corners=6pt,minimum height=9mm,minimum width=25mm,align=center,fill=#1},l/.style={font=\scriptsize,align=center}]
+\node[e=blue!8] (s) {\textsc{seguir}};
+\node[e=yellow!18,right=33mm of s] (w) {\textsc{esperar}};
+\node[e=orange!18,right=33mm of w] (b) {\textsc{bordear}};
+\node[e=red!10,below=11mm of w] (r) {\textsc{retroceder}};
+\node[e=green!12,below=11mm of s] (l) {\textsc{llegada}};
+\draw[->] ([yshift=2mm]s.east)--node[l,above]{bloqueado}([yshift=2mm]w.west);
+\draw[->] ([yshift=-2mm]w.west)--node[l,below]{libre \SI{0.5}{\second}}([yshift=-2mm]s.east);
+\draw[->] ([yshift=2mm]w.east)--node[l,above]{\SI{3}{\second} y cabe}([yshift=2mm]b.west);
+\draw[->] ([yshift=-2mm]b.west)--node[l,below,pos=.22]{más de \SI{25}{\second}:\\probar el otro lado}([yshift=-2mm]w.east);
+\draw[->] (b.north)--++(0,6mm)-|node[l,above,pos=.25]{hueco libre hacia el punto de paso}(s.north);
+\draw[->] ([xshift=-3mm]w.south)--node[l,left]{\SI{3}{\second} y no cabe}([xshift=-3mm]r.north);
+\draw[->] ([xshift=3mm]r.north)--node[l,right]{\SI{0.6}{\metre} atrás}([xshift=3mm]w.south);
+\draw[->] (s)--node[l,left]{$\rho<\SI{5}{\centi\metre}$}(l);
+\draw[->] (w.south west)--node[l,above,sloped,pos=.62]{$\rho<\SI{20}{\centi\metre}$}(l.north east);
+\node[e=gray!15,right=33mm of r] (d) {\textsc{desatascar}};
+\draw[->] (d.north west)--node[l,below,sloped,pos=.35]{\SI{1}{\second}}([xshift=-5mm]w.south east);
+\end{tikzpicture}
+\caption{Máquina de estados del control reactivo. Desde \textsc{llegada} el robot se orienta y termina la ruta. A \textsc{desatascar} se entra desde \textsc{seguir} o \textsc{bordear} cuando el robot no se mueve aunque se le mande.}
+\label{fig:estados}
+\end{figure}
+
+\textbf{Rodeo.} El robot elige el lado con más hueco, sumando los tres ultrasonidos de cada uno, y sigue el contorno a una distancia $D^\ast=\SI{0.65}{\metre}$ con un control proporcional-derivativo a \SI{0.3}{\metre\per\second}:
+\begin{equation}
+\omega=-s\left[k_p\,(D-D^\ast)+k_d^{\,b}\,\dot D\right],\qquad D=\min\left(u_{90}+0{,}22;\;0{,}96\,u_{57}+0{,}19\right),
+\label{eq:bordeo}
+\end{equation}
+donde $s=\pm1$ es el lado y $u_{90}$, $u_{57}$ las lecturas del lado del obstáculo. Añadir $u_{57}$ hace que el robot empiece a corregir antes de llegar a la esquina. Si encuentra algo delante gira en el sitio, y si pierde el contorno traza un arco de radio $D^\ast$ para rodear la esquina. Termina cuando, según los ultrasonidos, cabe en línea recta hacia el punto de paso: para cada sensor se toma el punto más desfavorable de su cono y se exige que quede a más de \SI{0.45}{\metre} de esa recta o a más de \SI{1}{\metre} de distancia.
+
+\textbf{Portón y puertas.} En el portón no se puede rodear a nadie, así que el robot retrocede \SI{0.6}{\metre} para dejar pasar. Tampoco gira en el sitio si algo está a menos de \SI{0.17}{\metre} del sensor, porque lo tocaría con una esquina. Además, mientras avanza se centra entre lo que tenga a los lados sumando a $\omega$ el término
+\begin{equation}
+\omega_c=k_c\,\min\!\left(1,\frac{v}{v_c}\right)\left[\left(\bar u_{+29}-\bar u_{-29}\right)+\left(\bar u_{+57}-\bar u_{-57}\right)\right],\qquad \bar u=\min(u,\,\SI{0.60}{\metre}),\quad v_c=\SI{0.3}{\metre\per\second},
+\label{eq:centrado}
+\end{equation}
+que se anula en cuanto no hay nada cerca. Así el cruce del portón depende de lo que miden los sensores y no de que la pose sea exacta. El factor de velocidad se añadió tras un bloqueo en la regresión: junto al coche y a punto de llegar, el centrado contrarrestaba exactamente el giro que pedía el seguidor y el robot se quedaba quieto a \SI{5.2}{\centi\metre} del destino. Con el factor, el término actúa entero a velocidad de crucero y se apaga cuando el robot frena para llegar. Se probó antes un factor $v/v_{\max}$, que también resolvía el bloqueo, pero debilitaba el centrado al salir de los rodeos y en los repartos aleatorios produjo cuatro roces breves.
+
+\textbf{Contactos laterales.} Dos reglas cubren lo que los sensores frontales no ven. En \textsc{seguir} el robot no gira hacia un lado cuyos ultrasonidos de \ang{57} o \ang{90} lean menos de \SI{0.17}{\metre}, porque lo barrería con la esquina. Y si durante \SI{0.5}{\second} se le manda moverse pero la odometría no cambia, está tocando algo: deshace el último mando durante \SI{1}{\second} y vuelve a \textsc{esperar}. Ambas reglas salieron de un fallo en los ensayos de reparto, descrito en el apartado~\ref{sec:ensayos}.
+
+\subsection{Ajuste y ensayos del control reactivo}\label{sec:ensayos}
+
+\textbf{Ajuste.} Cada parámetro se ha variado por separado en tres rutas con obstáculos: el contenedor de frente, el coche y la entrega en la casa~2, que obliga a rodear los dos. Además del tiempo y de la holgura mínima junto a los obstáculos, se mide la variación media de $\omega$ entre dos pasos mientras rodea, que delata las oscilaciones. No hubo choques en ninguno de los \num{63} ensayos.
+\begin{itemize}
+\item \textbf{$k_d^{\,b}$ (amortiguamiento).} Hasta \num{1.5} el giro es suave, con variaciones de \SIrange{0.09}{0.13}{\radian\per\second} por paso, y la holgura crece con él hasta \SI{18}{\centi\metre}. Con \num{3} o más el robot vibra (\SI{0.7}{\radian\per\second} por paso, prácticamente de tope a tope) aunque se aleje más, así que se elige \num{1.5}.
+\item \textbf{$D^\ast$ (distancia de rodeo).} \SI{0.75}{\metre} da más holgura (\SI{22}{\centi\metre}) pero ya oscila, y con \SI{0.85}{\metre} el obstáculo sale del alcance útil de los ultrasonidos laterales: el robot lo pierde, ataja y la holgura cae a \SI{7.2}{\centi\metre}. Se toma \SI{0.65}{\metre}.
+\item \textbf{Anchura libre para salir.} No cambia la holgura. Pedir menos de \SI{0.45}{\metre} adelanta la salida y ahorra \SI{2}{\second} en tres rutas de \SI{83}{\second}; se mantiene \SI{0.45}{\metre}, el radio del robot más \SI{9}{\centi\metre}, para no salir rozando cuando la pose tiene error.
+\item \textbf{Espera antes de rodear.} Solo cuesta tiempo, \SI{3}{\second} por obstáculo. En los cruces con peatones las esperas fueron de \SIrange{1.1}{1.6}{\second}, así que con menos de \SI{2}{\second} el robot empezaría a rodear a personas que ya se están apartando. \SI{3}{\second} deja margen.
+\end{itemize}
+
+\textbf{Escenarios.} La tabla~\ref{tab:escenarios} y las figuras~\ref{fig:reactivo} y~\ref{fig:escenas} comparan la primera versión, que solo se paraba, con la definitiva. Pararse basta con las personas, pero no con lo que no se mueve: el contenedor detenía al robot a \SI{51}{\centi\metre} para siempre. Tampoco basta si el peatón también cede el paso. En uno de los trece cruces ambos se quedaron esperando hasta agotar los tres minutos de ensayo; con la versión definitiva ese mismo cruce se completa en \SI{15.9}{\second}.
+
+\begin{table}[htb]
+\centering\small
+\caption{Escenarios con obstáculos y peatones. Holgura: distancia mínima entre el contorno del robot y el obstáculo o la persona más cercanos.}
+\label{tab:escenarios}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lll@{}}\toprule
+Escenario & Solo parar & Versión definitiva\\\midrule
+Contenedor en el eje de la calle & No llega: se para a \SI{51}{\centi\metre} & \SI{23.6}{\second}; holgura \SI{19.5}{\centi\metre}\\
+Contenedor, siete salidas de $-45$ a \SI{45}{\centi\metre} & -- & 7 de 7; \SIrange{21.8}{23.6}{\second}; holgura $\ge\SI{12.9}{\centi\metre}$\\
+Coche aparcado sobre la ruta & -- & \SI{23.4}{\second}, \SI{11.3}{\second} rodeando; holgura \SI{18.1}{\centi\metre}\\
+Peatón que cruza delante & \SI{17.6}{\second}; espera \SI{1.4}{\second} & Igual\\
+Trece salidas contra el mismo peatón & 12 de 13 (bloqueo mutuo) & 13 de 13; esperas de \SIrange{1.1}{1.6}{\second}\\
+Seis entregas con los cuatro peatones & 6 de 6 & 6 de 6; \SIrange{15.2}{28.7}{\second}\\
+Seis entregas con peatones, contenedor y coche & -- & 6 de 6; \SIrange{15.2}{45.3}{\second}\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\linewidth]{figuras/reactivo.pdf}
+\caption{Trayectorias con el control definitivo, coloreadas según el estado. (a)~Siete salidas separadas \SI{15}{\centi\metre}. (b)~Coche aparcado sobre la ruta. (c)~Una de las rondas completas de reparto.}
+\label{fig:reactivo}
+\end{figure}
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=.92\linewidth]{fotos/escenas.png}
+\caption{El robot en Apolo. Arriba, cruzando el portón y rodeando el contenedor; abajo, esperando a que un peatón termine de cruzar y llegando a la puerta de la casa~1. Las líneas rojas son los haces del láser que aciertan en una baliza; las azules, los ultrasonidos.}
+\label{fig:escenas}
+\end{figure}
+
+\textbf{Reparto completo.} La prueba más exigente encadena las seis entregas y sus vueltas, sin reiniciar el mundo, con los dos obstáculos y los cuatro peatones. Se ha repetido con nueve órdenes de reparto elegidos al azar, para que los encuentros con los peatones ocurran en sitios distintos. Con la versión definitiva se completan los \num{108} trayectos sin ningún choque. Una ronda dura \SI{395}{\second} de media, de los que el robot pasa \SI{42}{\second} esperando y \SI{58}{\second} rodeando obstáculos. La holgura mínima es de \SI{8.4}{\centi\metre}, y en el \SI{95}{\percent} de los trayectos supera los \SI{11}{\centi\metre}. El más lento, de \SI{78}{\second}, es la vuelta de la casa~2 cuando coincide con la persona~4 junto al coche: el robot rodea durante \SI{28}{\second} sin encontrar salida y lo intenta por el otro lado, que es justo lo que debe hacer.
+
+Antes de llegar a esta versión, uno de los \num{108} trayectos acabó en choque, y conviene contarlo porque cambió el diseño. A la vuelta de la casa~2 el robot se cruzó con la persona~4 casi de frente. Ella se detuvo a su derecha, a \SI{5}{\centi\metre} del ultrasonido lateral, y el robot, que seguía en \textsc{seguir} y solo vigilaba el frente, giró hacia ella para encarar el siguiente punto de paso. La rozó con la esquina y quedó empujándola: ella no se apartaba porque tenía el robot encima, y él no se paraba porque delante no había nada. De ahí salieron las dos reglas de contacto lateral del apartado~\ref{sec:reactivo}. Repetido con ellas, el mismo reparto termina sin choques. La regla del atasco no se activa con la versión definitiva, pero sí con una intermedia, que producía roces breves: se activó cuatro veces, coincidiendo con cuatro contactos de medio segundo, y en todos el robot terminó el trayecto.
+
+\textbf{Reparto con el sistema completo.} La tabla~\ref{tab:repartoekf} compara el reparto anterior, con la pose real, con el mismo reparto guiado por la pose del filtro y las rutas del planificador.
+\begin{table}[htb]
+\centering\small
+\caption{Reparto completo con obstáculos y peatones según el origen de la pose y de la ruta. Tiempos medios por ronda.}
+\label{tab:repartoekf}
+\begin{tabular}{@{}llrrrrr@{}}\toprule
+Pose & Ruta & Trayectos sin choque & Tiempo (s) & Esperando (s) & Rodeando (s) & Holgura mín. (cm)\\\midrule
+Real & A mano & 108 de 108 & 395 & 42 & 58 & 8,4\\
+EKF & Planificador & \falta{-- de --} & \falta{--} & \falta{--} & \falta{--} & \falta{--}\\\bottomrule
+\end{tabular}
+\end{table}
+\pendiente{Completar la tabla con los mismos nueve órdenes de reparto y comentar las diferencias. Contar los fallos que aparezcan y, si se cambia algún parámetro del control, justificarlo.}
+
+\subsection{Tolerancia al error de localización}\label{sec:errorpose}
+
+En el demostrador la pose vendrá del EKF y tendrá error. Para saber cuánto admite el control antes de disponer del filtro, se le ha dado la pose real más un error simulado de dos clases: uno variable, correlado en el tiempo con una constante de \SI{2}{\second}, como el que deja un filtro que se va corrigiendo, y otro constante durante todo el reparto, el caso desfavorable de una baliza mal situada en el mapa.
+
+\begin{figure}[htb]
+\centering
+\includegraphics[width=\linewidth]{figuras/error_pose.pdf}
+\caption{Efecto del error de pose. (a)~Holgura en el portón según el sesgo lateral y la ganancia de centrado; cero indica choque o que no llega. (b, c)~Trayectos completados sin choques, de \num{24} por nivel, con y sin las dos correcciones basadas en los ultrasonidos.}
+\label{fig:errorpose}
+\end{figure}
+
+Los primeros ensayos señalaron dos puntos débiles: el portón, donde \SI{8}{\centi\metre} de error lateral bastan para rozar una jamba, y las puertas, porque si la pose sitúa el destino detrás de la puerta el robot espera indefinidamente delante de ella. De ahí salen las dos correcciones basadas en los ultrasonidos: el término de centrado de la ecuación~\eqref{eq:centrado} y dar por terminada la entrega cuando el robot está a menos de \SI{20}{\centi\metre} del destino y algo le impide seguir.
+
+\textbf{Portón.} Con un sesgo lateral fijo y sin centrado, el robot solo cruza con errores de hasta \SI{7.5}{\centi\metre}; con \SIrange{10}{12.5}{\centi\metre} se detiene ante la jamba y retrocede una y otra vez, y con \SI{15}{\centi\metre} choca (figura~\ref{fig:errorpose}a). Con $k_c=2$ cruza de $-12{,}5$ a \SI{15}{\centi\metre} con al menos \SI{7.6}{\centi\metre} de holgura; solo con \SI{-15}{\centi\metre} roza la jamba durante \SI{0.2}{\second} y no llega a cruzar. La asimetría se debe a que el robot llega al portón desde un lado de la calle. Con $k_c=1$ falla en los dos extremos, y con $k_c=4$ el resultado es parecido al de $k_c=2$. Se mantiene $k_c=2$, que es el valor con el que se han hecho todos los demás ensayos: una ganancia mayor amplificaría cualquier diferencia entre las lecturas de los dos lados.
+
+\textbf{Reparto.} Cada nivel de error se ha ensayado con y sin las dos correcciones, en \num{12} trayectos de ida o vuelta con error variable en la calle despejada y en \num{24} tanto con obstáculos como con error constante (figura~\ref{fig:errorpose}b y c). En la calle despejada, con error variable, el control sin correcciones empieza a fallar con \SI{15}{\centi\metre} o \ang{12} (\num{188} de \num{192} trayectos bien); con ellas completa \num{191}, y el único fallo es con \ang{12}. Con obstáculos y peatones pasa de \num{94} a \num{96} trayectos de \num{96}. El caso duro es el sesgo constante: las correcciones lo llevan de \num{23}, \num{19} y \num{9} trayectos de \num{24} a \num{24}, \num{24} y \num{19}, para errores de \SI{3}{\centi\metre} y \ang{1}, \SI{5}{\centi\metre} y \ang{2}, y \SI{10}{\centi\metre} y \ang{4}.
+
+La conclusión es un requisito concreto para el filtro: con un error de hasta \SI{5}{\centi\metre} y \ang{2} el control no ha fallado en ninguno de los ensayos. Sin filtro no se alcanza. Guiado solo por la odometría, integrando $d_k$ y $\beta_k$ (apartado~\ref{sec:valQ}) en la calle sin obstáculos, el robot solo termina una de cinco rondas de seis entregas, y en ella el error llega a \SI{55}{\centi\metre} y \ang{3.4}. En las otras cuatro acaba bloqueado o tocando una pared entre los \num{36} y los \SI{100}{\metre} de recorrido, con errores máximos de \SIrange{14}{32}{\centi\metre}.
+
+\pendiente{\emph{Error real del filtro.} Comparar el error del EKF durante los repartos (medio, máximo y percentil 95, en posición y en ángulo) con el requisito de \SI{5}{\centi\metre} y \ang{2}, sobre todo en el portón y en las puertas. Indicar si se parece más al error variable o al constante de estos ensayos. Después, actualizar el párrafo de limitaciones y la introducción del apartado~\ref{sec:control}, que todavía dicen que los ensayos usan la pose real.}
+
+\textbf{Limitaciones.} Los ultrasonidos de Apolo no tienen ruido ni falsos ecos, así que las correcciones que dependen de ellos probablemente rendirían menos en un robot real. Los peatones siempre ceden el paso, lo que facilita los cruces. Y en estos ensayos la pose es la real más un error sintético, que no sustituye a la prueba con el EKF.
+
