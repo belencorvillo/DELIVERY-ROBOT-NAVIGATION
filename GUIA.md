@@ -33,15 +33,16 @@ Fichero: `calibracion/calibrar_odometria.m`
 
 - [ ] Mundo vacío y robot en la calle, con espacio:
       `sim = sim_iniciar('peatones', [], 'sorpresa', false, 'pose', [2 -0.6 0]);`
-- [ ] **Avance**: 30 repeticiones de una recta de 2 m a 0.3 m/s. En cada una, comparar el
-      incremento de `z.odometria` con el de `z.real` (antes de cada repetición, `sim_iniciar`
-      con la misma pose para resetear la odometría).
-- [ ] **Giro**: 30 giros en el sitio de 2π rad a 0.5 rad/s. Igual que antes con el ángulo.
-- [ ] Calcular la media (sesgo) y la varianza del error. Normalizar: varianza **por metro**
-      recorrido y **por radián** girado.
-- [ ] Construir Q como en el ejemplo de la asignatura: `Q = diag([kd*|d|, kb*|β|])`, con d y β
-      el avance y el giro de cada paso.
-- [ ] Figuras para la memoria: histograma de errores y error frente a distancia recorrida.
+- [x] **Avance**: rectas a 0.1–0.6 m/s, 1000 pasos por velocidad. En cada paso, comparar el
+      incremento de `z.odometria` con el de `z.real`.
+- [x] **Giro**: giros en el sitio a 0.1–1 rad/s, igual con el ángulo.
+- [x] Calcular el sesgo y la desviación del error **en proporción al paso** (no depende de la
+      velocidad): `cd = 0.0493` y `cb = 0.0152`.
+- [x] Construir Q cuadrática: `Q = diag([(cd*d)^2, (cb*β)^2])`, con d y β el avance y el giro
+      de cada paso. Solo vale para `dt = 0.1 s`. La lineal `diag([kd*|d|, kb*|β|])` del ejemplo
+      se descartó: a 0.6 m/s predice la mitad de la varianza real.
+- [x] Validarla en repartos reales, con datos que no se usan en el ajuste:
+      `calibracion/validar_odometria.m`.
 
 ## Paso 2. Calibrar los sensores → R(k)
 
@@ -67,7 +68,7 @@ Fichero: `localizacion/ekf_paso.m` + `localizacion/probar_ekf.m`
       EKF **sin Apolo**, leyendo los `.mat` de `datos/`. Se prueba mucho más rápido.
 - [ ] Predicción: incremento de odometría entre dos muestras → d y β → modelo cinemático
       del ejemplo (`EjemploFiltroExtendidoKalma.txt`), con sus Jacobianas Φ(k) (la `Ak` del
-      ejemplo) y la de la entrada (la `Bk`).
+      ejemplo) y la de la entrada (la `Bk`). Q y el modelo: ver `localizacion/README.md`.
 - [ ] **Modelo de observación nuevo** (obligatorio): distancia **y** ángulo a cada baliza
       visible. Tener en cuenta que el láser está desplazado del centro del robot.
 - [ ] H(k) y R(k) se construyen apilando las balizas que se ven en ese paso (2 filas por baliza).

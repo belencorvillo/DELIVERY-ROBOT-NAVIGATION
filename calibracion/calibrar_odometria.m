@@ -1,104 +1,109 @@
-function calibrar_odometria()
-%CALIBRAR_ODOMETRIA Ruido de la odometría: Q = diag([kd*|d|, kb*|beta|]).
-%   Hace N rectas y N giros en el sitio, compara la odometría con la pose real
-%   y guarda kd y kb en calibracion/parametros.mat (struct 'odom').
+function odom = calibrar_odometria()
+%CALIBRAR_ODOMETRIA Ruido de la odometría: Q = diag([(cd*d)^2, (cb*beta)^2]).
+%   d y beta son el avance [m] y el giro [rad] de cada paso. cd y cb son la
+%   desviación típica del error en proporción al movimiento (sin unidades).
+%   Mide el error de cada paso a varias velocidades, ajusta cd y cb con todas y
+%   comprueba que la varianza crece con el cuadrado del movimiento.
+%   Guarda cd y cb en calibracion/parametros.mat (struct 'odom') y las medidas
+%   en calibracion/medidas_odometria.mat. Después: validar_odometria().
 %   Requisitos: Apolo con urbanizacion.xml en Run y startup_proyecto ejecutado.
 
-% --- Parámetros del experimento ---
-% v y w: poned las velocidades habituales del robot (kd y kb dependen de ellas)
-N    = 30;              % repeticiones de cada maniobra
-L    = 2;     v = 0.3;  % recta: longitud [m] y velocidad [m/s]
-A    = 2*pi;  w = 0.5;  % giro: ángulo [rad] y velocidad [rad/s]
-pose = [2 -0.6 0];      % en la calle, con espacio libre
+% --- Parámetros del experimento: todo el rango de velocidades del robot ---
+V = 0.1:0.1:0.6;                 % rectas [m/s]
+W = [0.1 0.25 0.5 0.75 1.0];     % giros en el sitio [rad/s]
+N = 1000;                        % pasos por velocidad
 
-% --- Experimentos ---
-[eD, sD] = repetir(N, pose, v, 0, L, 'recta');
-[eB, sB] = repetir(N, pose, 0, w, A, 'giro');
-% e: error acumulado (odometría - real), una columna por repetición
-% s: recorrido real acumulado (m o rad)
-
-if all(eD(:) == 0) && all(eB(:) == 0)
+fprintf('\n--- AVANCE ---\n');  D = medir(V, N, true);
+fprintf('\n--- GIRO ---\n');    B = medir(W, N, false);
+if all(D.e(:) == 0) && all(B.e(:) == 0)
     error('La odometría no tiene ruido: revisad las matrículas y recargad el XML en Apolo.');
 end
 
-% --- Resultados ---
+% --- Ajuste ---
 odom = struct();
-fprintf('\n--- AVANCE ---\n');
-[odom.kd, odom.sesgo_d] = analizar(eD, sD, 'm');
-fprintf('\n--- GIRO ---\n');
-[odom.kb, odom.sesgo_b] = analizar(eB, sB, 'rad');
-odom.v = v;  odom.w = w;      % velocidades a las que valen kd y kb
-fprintf('\nPara el EKF:  Q = diag([%.3e*abs(d), %.3e*abs(beta)])\n', odom.kd, odom.kb);
+[odom.cd, odom.sesgo_d, odom.exp_d] = ajustar(D, 'avance');
+[odom.cb, odom.sesgo_b, odom.exp_b] = ajustar(B, 'giro');
+odom.v = V;  odom.w = W;         % velocidades ensayadas
+fprintf('\nPara el EKF:  Q = diag([(%.4f*d)^2, (%.4f*beta)^2])\n', odom.cd, odom.cb);
 
 % --- Guardar ---
 carpeta = fileparts(mfilename('fullpath'));
 f = fullfile(carpeta, 'parametros.mat');
 if exist(f, 'file'), save(f, 'odom', '-append'); else, save(f, 'odom'); end
+save(fullfile(carpeta, 'medidas_odometria.mat'), 'D', 'B');
 
-% --- Figuras para la memoria ---
+% --- Figura ---
 fig = figure('Name', 'Calibracion de la odometria', 'Position', [100 100 1000 700]);
-subplot(2, 2, 1); histogram(100*eD(end, :), 10); grid on
-xlabel('error final (cm)'); ylabel('repeticiones'); title(sprintf('Rectas de %.0f m', L));
-subplot(2, 2, 2); histogram(rad2deg(eB(end, :)), 10); grid on
-xlabel('error final (º)'); ylabel('repeticiones'); title('Giros de 360º');
-subplot(2, 2, 3); evolucion(sD, eD, odom.kd, 100);
-xlabel('distancia recorrida (m)'); ylabel('error (cm)');
-subplot(2, 2, 4); evolucion(sB, eB, odom.kb, 180/pi);
-xlabel('ángulo girado (rad)'); ylabel('error (º)');
+subplot(2, 2, 1); varianzas(D, odom.cd, 1e6);
+xlabel('velocidad lineal (m/s)'); ylabel('varianza por paso (mm^2)'); title('Avance');
+subplot(2, 2, 2); varianzas(B, odom.cb, 1e6);
+xlabel('velocidad angular (rad/s)'); ylabel('varianza por paso (mrad^2)'); title('Giro');
+subplot(2, 2, 3); histograma(D, odom.cd); xlabel('error / (c_d d)');
+subplot(2, 2, 4); histograma(B, odom.cb); xlabel('error / (c_\beta \beta)');
 exportgraphics(fig, fullfile(carpeta, 'calibracion_odometria.png'), 'Resolution', 200);
-fprintf('Guardados parametros.mat y calibracion_odometria.png en %s\n', carpeta);
+fprintf('Guardados parametros.mat, medidas_odometria.mat y calibracion_odometria.png en %s\n', carpeta);
 end
 
 % ------------------------------------------------------------------------
-function [e, s] = repetir(N, pose, v, w, total, nombre)
-% Repite N veces la maniobra y devuelve error y recorrido acumulados.
+function M = medir(vel, N, recto)
+% e: error de cada paso (odometría - real); s: movimiento real de cada paso.
+% Una columna por velocidad.
 cfg = config_urbanizacion();
-n = round(total / (max(abs(v), abs(w)) * cfg.sim.dt));   % pasos por repetición
-e = zeros(n + 1, N);
-s = zeros(n + 1, N);
-for k = 1:N
-    sim = sim_iniciar('peatones', [], 'sorpresa', false, 'pose', pose, 'refrescar', false);
-    z0 = sensores_leer(sim);
-    for i = 1:n
-        [sim, ok] = sim_paso(sim, v, w);
-        if ~ok, error('Choque en la %s %d: hace falta más espacio libre.', nombre, k); end
-        z = sensores_leer(sim);
-        if v ~= 0      % avance: distancia recorrida en este paso
-            real = norm(z.real(1:2) - z0.real(1:2));
-            odo  = norm(z.odometria(1:2) - z0.odometria(1:2));
-        else           % giro: ángulo girado en este paso, en [-pi, pi]
-            real = angulo(z.real(3) - z0.real(3));
-            odo  = angulo(z.odometria(3) - z0.odometria(3));
+M = struct('vel', vel, 'e', nan(N, numel(vel)), 's', nan(N, numel(vel)));
+for j = 1:numel(vel)
+    i = 0;
+    while i < N
+        sim = sim_iniciar('peatones', [], 'sorpresa', false, 'pose', [2 cfg.calle_eje_y 0], ...
+            'refrescar', false);
+        z0 = sensores_leer(sim);
+        while i < N && z0.real(1) < 17           % rectas de 15 m como máximo
+            [sim, ok] = sim_paso(sim, vel(j)*recto, vel(j)*~recto);
+            if ~ok, error('Choque durante la medida: hace falta más espacio libre.'); end
+            z = sensores_leer(sim);
+            i = i + 1;
+            if recto
+                M.s(i, j) = norm(z.real(1:2) - z0.real(1:2));
+                M.e(i, j) = norm(z.odometria(1:2) - z0.odometria(1:2)) - M.s(i, j);
+            else
+                M.s(i, j) = angulo(z.real(3) - z0.real(3));
+                M.e(i, j) = angulo(z.odometria(3) - z0.odometria(3)) - M.s(i, j);
+            end
+            z0 = z;
         end
-        e(i + 1, k) = e(i, k) + (odo - real);
-        s(i + 1, k) = s(i, k) + abs(real);
-        z0 = z;
     end
-    fprintf('%s %d/%d: error %+.4f\n', nombre, k, N, e(end, k));
+    r = corrcoef(M.e(1:end-1, j), M.e(2:end, j));     % ¿pasos independientes?
+    x = M.e(:, j) - mean(M.e(:, j));                  % curtosis: 3 si es gaussiano
+    fprintf('vel %.2f: desviación %.3e (%.2f %% del paso), correlación %+.3f, curtosis %.2f\n', ...
+        vel(j), std(x), 100*std(x)/mean(M.s(:, j)), r(1, 2), mean(x.^4)/mean(x.^2)^2);
 end
 end
 
-function [kvar, sesgo] = analizar(e, s, u)
-% kvar: varianza del error por unidad recorrida (kd o kb)
-de = diff(e);  ds = diff(s);
-kvar  = var(de(:)) / mean(ds(:));      % con todos los pasos (más preciso)
-final = e(end, :);
-total = mean(s(end, :));
-kvar_final = var(final) / total;       % solo con los errores finales (comprobación)
-sesgo = mean(final) / total;
-fprintf('error final: media %+.5f %s, desviación %.5f %s\n', mean(final), u, std(final), u);
+function [c, sesgo, expo] = ajustar(M, nombre)
+% Si sigma = c*|s|, el error dividido entre s tiene la misma desviación c a
+% cualquier velocidad: se juntan todos los pasos.
+r = M.e(:) ./ M.s(:);
+c = std(r);
+sesgo = mean(r);
+p = polyfit(log(mean(M.s)), log(var(M.e)), 1);        % varianza ~ s^expo
+expo = p(1);
+fprintf('\n%s: c = %.4f, varianza ~ paso^%.2f\n', nombre, c, expo);
 fprintf('sesgo relativo: %+.3f %%  (margen por azar: +-%.3f %%)\n', ...
-    100*sesgo, 100*2*std(final)/sqrt(numel(final))/total);
-fprintf('varianza por %s recorrido: %.3e  (con errores finales: %.3e)\n', u, kvar, kvar_final);
+    100*sesgo, 100*2*c/sqrt(numel(r)));
 end
 
-function evolucion(s, e, kvar, escala)
-% Error acumulado de cada repetición y banda teórica de +-2 sigma
-plot(s, escala*e, 'Color', [0.7 0.7 0.7]); hold on; grid on
-x = mean(s, 2);
-banda = 2 * escala * sqrt(kvar * x);   % la varianza crece con el recorrido
-h = plot(x, banda, 'r--', x, -banda, 'r--', 'LineWidth', 1.5);
-legend(h(1), '\pm2\sigma del modelo', 'Location', 'northwest');
+function varianzas(M, c, escala)
+dt = config_urbanizacion().sim.dt;
+x = linspace(0, max(M.vel), 100);
+plot(x, escala*(c*x*dt).^2, 'r-', 'LineWidth', 1.5); hold on; grid on
+plot(M.vel, escala*var(M.e), 'bo', 'MarkerFaceColor', 'b');
+legend('modelo', 'medida', 'Location', 'northwest');
+end
+
+function histograma(M, c)
+histogram(M.e ./ (c*M.s), 40, 'Normalization', 'pdf', 'EdgeColor', 'none'); hold on; grid on
+x = linspace(-4, 4, 200);
+plot(x, exp(-x.^2/2)/sqrt(2*pi), 'r-', 'LineWidth', 1.5);
+ylabel('densidad'); legend('todas las velocidades', 'N(0,1)');
 end
 
 function a = angulo(a)

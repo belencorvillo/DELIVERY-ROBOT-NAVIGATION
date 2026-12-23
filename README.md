@@ -91,7 +91,7 @@ waypoints y la parte reactiva corrige sobre la marcha con lo que ven los sensore
 | Peatones | `peatones_crear`, `peatones_paso`, `peatones_colocar` | Hecho |
 | Mapa | `M = mapa_ocupacion(cfg)` → `M.ocupado`, `M.cspace` | Hecho |
 | Teleoperación | `datos = teleop(...)` → guarda todos los sensores en `datos/` | Hecho |
-| Calibración | → `calibracion/parametros.mat` con `Q` y `R` | Por hacer |
+| Calibración | → `calibracion/parametros.mat`: `odom.cd`, `odom.cb` (Q) y `sens.R` | Hecho |
 | Localización | `[x, P] = ekf_paso(x, P, odo_ant, odo_act, balizas, cfg, Q, R)` | Por hacer |
 | Planificación | `wps = planificar(M, origen, destino)` | Por hacer |
 | Control | `[v, w] = seguir_waypoints(pose, wps)`, `[v, w] = reactivo(us, laser, v_ref, w_ref)` | Por hacer |
@@ -157,7 +157,7 @@ end
 ├── simulacion/               sim_iniciar, sim_paso, sensores_leer, peatones, obstáculos sorpresa
 ├── mapa/                     rejilla de ocupación, inflado, conversión mundo <-> celda
 ├── herramientas/             teleop (conducir y registrar), demo_entorno
-├── calibracion/              (por hacer) Q y R
+├── calibracion/              Q y R: calibración y validación
 ├── localizacion/             (por hacer) EKF
 ├── planificacion/            (por hacer) planificador
 ├── control/                  (por hacer) seguimiento de waypoints y control reactivo
