@@ -1,20 +1,19 @@
-# Localización — EKF (próxima reunión) — parte del 50 %
+# Localización — EKF
 
-Interfaz propuesta: `[x, P] = ekf_paso(x, P, odo_ant, odo_act, balizas, cfg, Q, R)`
+Interfaz: `[Xk, Pk] = ekf_paso(Xk_1, Pk_1, delta_odo, z_balizas, cfg, params)`
 
-- Predicción con el incremento de odometría (avance d y giro β), como en
-  `TRABAJO_GUIADO/EjemploFiltroExtendidoKalma.txt`.
-- **Q cuadrática**: `q = load('parametros.mat').odom;  Q = diag([(q.cd*d)^2, (q.cb*b)^2]);`
-- **Solo d y β de la odometría**, nunca la dirección de su x-y: Apolo la mueve en la dirección
-  REAL del robot (sin ruido) y usarla sería hacer trampa. `d = norm(Δxy)` (negativo marcha
-  atrás), `b = Δθ` normalizado.
-- Apolo gira y luego avanza: `t = x(3) + b;  x = [x(1)+d*cos(t); x(2)+d*sin(t); t]`, con
-  `F = [1 0 -d*sin(t); 0 1 d*cos(t); 0 0 1]` y `G = [cos(t) -d*sin(t); sin(t) d*cos(t); 0 1]`,
-  de modo que `P = F*P*F' + G*Q*G'`. Está programado en `calibracion/validar_odometria.m`.
-- **Modelo de observación nuevo** (obligatorio, el ejemplo solo usa ángulo): distancia + ángulo
-  a cada baliza visible de `z.balizas` (posiciones en `cfg.balizas`), teniendo en cuenta que el
+- La función ekf_paso realiza una iteración (k-1 -> k) del Filtro Extendido de Kalman.
+- Se tomacomo referencia para la función el código propuesto en Moodle (`https://moodle.upm.es/titulaciones/oficiales/mod/resource/view.php?id=65951`)
+
+- **Entradas**:
+    - Xk_1       estado anterior 3x1: [x; y; theta] (m, rad).
+    - Pk_1       covarianza anterior 3x3.
+    - delta_odo  incremento odométrico 2x1: [d; giro] (m, rad).
+    - z_balizas  struct de Apolo (.id, .distance, .angle).
+    - cfg        struct de config_urbanizacion() (.balizas, .robot.laser_pos).
+    - params     struct con la calibración de odometría (.cd, .cb), sens (.R)
+ 
+- **Modelo de observación nuevo**: distancia + ángulo a cada baliza visible de `z.balizas` (posiciones en `cfg.balizas`), teniendo en cuenta que el
   láser está en `cfg.robot.laser_pos`. H(k) se apila según las balizas que se vean.
-- Normalizar ángulos a [−π, π]; descartar medidas con la distancia de Mahalanobis (Tema 5).
-- Probar con `datos = teleop();` y comparar con `datos.real`.
-- Experimentos para la memoria: P(0|0), Q y R (×0.1 / ×10), número y posición de balizas
-  (basta con quitar filas de `cfg.balizas`).
+
+- Se **descartan medidas** con la distancia de Mahalanobis.
