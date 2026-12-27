@@ -60,20 +60,19 @@ Fichero: `calibracion/calibrar_sensores.m`
 - [ ] Guardar `Q` y `R` (o sus coeficientes) en `calibracion/parametros.mat`.
 - [ ] Figuras: error frente a distancia, con barras de ±σ.
 
-## Paso 3. Localización con EKF (el bloque más importante)
+## Paso 3. Localización con EKF
 
-Fichero: `localizacion/ekf_paso.m` + `localizacion/probar_ekf.m`
+Fichero: `localizacion/ekf_paso.m` + `localizacion/test_ekf.m`
 
-- [ ] **Truco**: grabar primero 2–3 recorridos con `teleop` (con peatones) y desarrollar el
+- [ ] Grabar primero 2–3 recorridos con `teleop` (con peatones) y desarrollar el
       EKF **sin Apolo**, leyendo los `.mat` de `datos/`. Se prueba mucho más rápido.
-- [ ] Predicción: incremento de odometría entre dos muestras → d y β → modelo cinemático
-      del ejemplo (`EjemploFiltroExtendidoKalma.txt`), con sus Jacobianas Φ(k) (la `Ak` del
+- [x] Predicción: incremento de odometría entre dos muestras → d y β → modelo cinemático, con sus Jacobianas Φ(k) (la `Ak` del
       ejemplo) y la de la entrada (la `Bk`). Q y el modelo: ver `localizacion/README.md`.
-- [ ] **Modelo de observación nuevo** (obligatorio): distancia **y** ángulo a cada baliza
+- [x] **Modelo de observación nuevo** (obligatorio): distancia **y** ángulo a cada baliza
       visible. Tener en cuenta que el láser está desplazado del centro del robot.
-- [ ] H(k) y R(k) se construyen apilando las balizas que se ven en ese paso (2 filas por baliza).
-- [ ] Normalizar las innovaciones de ángulo a [−π, π].
-- [ ] Descartar medidas raras con la distancia de Mahalanobis (Tema 5).
+- [x] H(k) y R(k) se construyen apilando las balizas que se ven en ese paso (2 filas por baliza).
+- [x] Normalizar las innovaciones de ángulo a [−π, π].
+- [x] Descartar medidas raras con la distancia de Mahalanobis.
 - [ ] Probar en directo con teleoperación y comparar con `z.real`.
 - [ ] **Experimentos para la memoria** (cada uno con su figura):
     - P(0|0) pequeña y grande, con la pose inicial bien y mal conocida.

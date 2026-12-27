@@ -92,7 +92,7 @@ waypoints y la parte reactiva corrige sobre la marcha con lo que ven los sensore
 | Mapa | `M = mapa_ocupacion(cfg)` → `M.ocupado`, `M.cspace` | Hecho |
 | Teleoperación | `datos = teleop(...)` → guarda todos los sensores en `datos/` | Hecho |
 | Calibración | → `calibracion/parametros.mat`: `odom.cd`, `odom.cb` (Q) y `sens.R` | Hecho |
-| Localización | `[x, P] = ekf_paso(x, P, odo_ant, odo_act, balizas, cfg, Q, R)` | Por hacer |
+| Localización | `[Xk, Pk] = ekf_paso(Xk_1, Pk_1, delta_odo, z_balizas, cfg, params)` | Hecho |
 | Planificación | `wps = planificar(M, origen, destino)` | Por hacer |
 | Control | `[v, w, est] = control_paso(pose, wps, z, est, cfg)` | Hecho (falta probarlo con el EKF) |
 | Misión | `demostrador.m`: bucle completo con varias entregas | Por hacer |
@@ -158,9 +158,9 @@ end
 ├── mapa/                     rejilla de ocupación, inflado, conversión mundo <-> celda
 ├── herramientas/             teleop (conducir y registrar), demo_entorno
 ├── calibracion/              Q y R: calibración y validación
-├── localizacion/             (por hacer) EKF
+├── localizacion/             EKF
 ├── planificacion/            (por hacer) planificador
-├── control/                                                seguimiento de waypoints y control reactivo
+├── control/                  seguimiento de waypoints y control reactivo
 ├── resultados/               datos y figuras de los ensayos (se suben a git)
 ├── datos/                    .mat de las pruebas (no se suben a git)
 └── docs/                     figuras
